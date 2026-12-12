@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- En teléfonos el contenido ocupa todo el ancho. -->
+    <dimen name="content_width">-1px</dimen>
+    <dimen name="screen_padding">20dp</dimen>
+    <dimen name="preview_height">200dp</dimen>
+</resources>

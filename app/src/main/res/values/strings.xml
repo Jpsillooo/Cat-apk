@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Michi</string>
+    <string name="subtitle">Un gatito que vive en tu tableta</string>
+
+    <string name="permission_title">Permiso de superposición</string>
+    <string name="permission_granted">Concedido: Michi puede pasearse sobre otras apps.</string>
+    <string name="permission_missing">Falta el permiso «Mostrar sobre otras apps» para que Michi pueda salir.</string>
+    <string name="permission_button">Conceder permiso</string>
+    <string name="permission_unavailable">No se pudo abrir el ajuste. Búscalo en Ajustes › Apps › Michi › Mostrar sobre otras apps.</string>
+
+    <string name="status_running">Michi está suelto por la pantalla</string>
+    <string name="status_stopped">Michi está descansando en casa</string>
+    <string name="start_pet">Soltar a Michi</string>
+    <string name="stop_pet">Guardar a Michi</string>
+
+    <string name="prefs_title">Preferencias</string>
+    <string name="size_label">Tamaño</string>
+    <string name="speed_label">Velocidad</string>
+    <string name="percent_value">%1$d %%</string>
+
+    <string name="tips_title">Cómo jugar con Michi</string>
+    <string name="tips_body">• Toca al gato: juega con sus patitas o se estira.\n• Doble toque: salta. Si está sentado se acurruca a dormir, y si duerme se despierta.\n• Mantén pulsado o arrastra: lo coges en brazos. Suéltalo (o lánzalo) y caerá con suavidad.\n• Los toques fuera del gato llegan a tus apps con normalidad.</string>
+
+    <string name="notification_channel">Michi en pantalla</string>
+    <string name="notification_channel_desc">Mantiene a Michi vivo sobre otras aplicaciones.</string>
+    <string name="notification_title">Michi está paseando por tu pantalla</string>
+    <string name="notification_text">Toca para abrir los ajustes.</string>
+    <string name="notification_stop">Guardar a Michi</string>
+</resources>

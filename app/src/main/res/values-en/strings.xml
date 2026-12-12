@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Michi</string>
+    <string name="subtitle">A little cat living inside your tablet</string>
+
+    <string name="permission_title">Overlay permission</string>
+    <string name="permission_granted">Granted: Michi can roam on top of other apps.</string>
+    <string name="permission_missing">Michi needs the “Display over other apps” permission to come out.</string>
+    <string name="permission_button">Grant permission</string>
+    <string name="permission_unavailable">Couldn’t open the setting. Find it in Settings › Apps › Michi › Display over other apps.</string>
+
+    <string name="status_running">Michi is roaming your screen</string>
+    <string name="status_stopped">Michi is resting at home</string>
+    <string name="start_pet">Let Michi out</string>
+    <string name="stop_pet">Bring Michi home</string>
+
+    <string name="prefs_title">Preferences</string>
+    <string name="size_label">Size</string>
+    <string name="speed_label">Speed</string>
+    <string name="percent_value">%1$d %%</string>
+
+    <string name="tips_title">How to play with Michi</string>
+    <string name="tips_body">• Tap the cat: it plays with its paws or stretches.\n• Double tap: it jumps. If it is sitting it curls up to sleep, and if it is asleep it wakes up.\n• Long-press or drag: pick it up. Let go (or toss it) and it lands gently.\n• Touches outside the cat go straight to your apps.</string>
+
+    <string name="notification_channel">Michi on screen</string>
+    <string name="notification_channel_desc">Keeps Michi alive on top of other apps.</string>
+    <string name="notification_title">Michi is roaming your screen</string>
+    <string name="notification_text">Tap to open settings.</string>
+    <string name="notification_stop">Bring Michi home</string>
+</resources>
