@@ -78,9 +78,7 @@ class PetService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
-        goForeground()
-
-        if (!Settings.canDrawOverlays(this)) {
+        if (!goForeground() || !Settings.canDrawOverlays(this)) {
             stopSelf()
             return
         }
@@ -145,7 +143,8 @@ class PetService : Service() {
         super.onDestroy()
     }
 
-    private fun goForeground() {
+    /** Devuelve false si el sistema no deja arrancar en primer plano (p. ej. reinicio en segundo plano). */
+    private fun goForeground(): Boolean {
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
@@ -179,10 +178,16 @@ class PetService : Service() {
             )
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        } catch (e: IllegalStateException) {
+            // ForegroundServiceStartNotAllowedException (Android 12+) hereda de IllegalStateException.
+            false
         }
     }
 }
