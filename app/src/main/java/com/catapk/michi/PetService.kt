@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -19,12 +20,14 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.service.quicksettings.TileService
 import android.view.Display
 import android.view.WindowManager
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Servicio en primer plano que mantiene al gato en una ventana superpuesta
- * (TYPE_APPLICATION_OVERLAY) por encima del resto de apps.
+ * Servicio en primer plano que mantiene a Michi y a su juguete activo en ventanas
+ * superpuestas (`TYPE_APPLICATION_OVERLAY`) por encima del resto de apps.
  */
 class PetService : Service() {
 
@@ -32,11 +35,40 @@ class PetService : Service() {
         private const val CHANNEL_ID = "michi"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "com.catapk.michi.action.STOP"
+        private const val ACTION_SPAWN_TOY = "com.catapk.michi.action.SPAWN_TOY"
+        private const val ACTION_CLEAR_TOY = "com.catapk.michi.action.CLEAR_TOY"
+        private const val EXTRA_TOY_TYPE = "toy_type"
 
-        /** Para que la pantalla de ajustes sepa si el gato está fuera. */
+        /** Para que la pantalla de ajustes y el acceso rápido sepan si Michi está suelto. */
         @Volatile
         var isRunning = false
             private set
+
+        /** Juguete actualmente activo en pantalla, o null si no hay ninguno. */
+        @Volatile
+        var activeToy: ToyType? = null
+            private set
+
+        private val stateListeners = CopyOnWriteArrayList<() -> Unit>()
+
+        fun addStateListener(listener: () -> Unit) {
+            stateListeners.addIfAbsent(listener)
+        }
+
+        fun removeStateListener(listener: () -> Unit) {
+            stateListeners.remove(listener)
+        }
+
+        private fun notifyStateChanged(context: Context) {
+            for (listener in stateListeners) listener()
+            try {
+                TileService.requestListeningState(
+                    context.applicationContext,
+                    ComponentName(context.applicationContext, MichiTileService::class.java),
+                )
+            } catch (_: RuntimeException) {
+            }
+        }
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, PetService::class.java))
@@ -45,22 +77,51 @@ class PetService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, PetService::class.java))
         }
+
+        /** Saca un juguete (y suelta a Michi primero si todavía estaba descansando). */
+        fun spawnToy(context: Context, type: ToyType) {
+            val intent = Intent(context, PetService::class.java)
+                .setAction(ACTION_SPAWN_TOY)
+                .putExtra(EXTRA_TOY_TYPE, type.name)
+            context.startForegroundService(intent)
+        }
+
+        /** Retira el juguete activo sin guardar a Michi. */
+        fun clearToy(context: Context) {
+            if (!isRunning) return
+            val intent = Intent(context, PetService::class.java).setAction(ACTION_CLEAR_TOY)
+            context.startService(intent)
+        }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var controller: CatController? = null
+    private var toyManager: ToyManager? = null
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == PetPrefs.KEY_SIZE || key == PetPrefs.KEY_SPEED) {
-            controller?.setSettings(PetPrefs.sizePercent(this), PetPrefs.speedPercent(this))
+        when (key) {
+            PetPrefs.KEY_SIZE, PetPrefs.KEY_SPEED, PetPrefs.KEY_EXPLORE_FULL_SCREEN -> {
+                val explore = PetPrefs.exploreFullScreen(this)
+                controller?.setSettings(PetPrefs.sizePercent(this), PetPrefs.speedPercent(this), explore)
+                toyManager?.setSettings(PetPrefs.autoButterfly(this), explore)
+            }
+            PetPrefs.KEY_AUTO_BUTTERFLY -> {
+                toyManager?.setSettings(PetPrefs.autoButterfly(this), PetPrefs.exploreFullScreen(this))
+            }
         }
     }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> controller?.pause()
-                Intent.ACTION_SCREEN_ON -> controller?.resume()
+                Intent.ACTION_SCREEN_OFF -> {
+                    controller?.pause()
+                    toyManager?.pause()
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    controller?.resume()
+                    toyManager?.resume()
+                }
             }
         }
     }
@@ -78,7 +139,10 @@ class PetService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        activeToy = null
         if (!goForeground() || !Settings.canDrawOverlays(this)) {
+            isRunning = false
+            notifyStateChanged(this)
             stopSelf()
             return
         }
@@ -94,12 +158,32 @@ class PetService : Service() {
         }
         val windowManager = windowContext.getSystemService(WindowManager::class.java)
 
-        controller = CatController(windowContext, windowManager) {
-            // Se ha perdido la ventana (p. ej. permiso retirado): paramos limpiamente.
+        val explore = PetPrefs.exploreFullScreen(this)
+        val autoButterfly = PetPrefs.autoButterfly(this)
+
+        val cat = CatController(windowContext, windowManager) {
             mainHandler.post { stopSelf() }
-        }.also {
-            it.start(PetPrefs.sizePercent(this), PetPrefs.speedPercent(this))
         }
+        val toys = ToyManager(
+            context = windowContext,
+            windowManager = windowManager,
+            boundsProvider = { cat.getVisibleBounds() },
+            isCatBusy = { cat.isBusyForAutoToy() },
+            onActiveToyChanged = { type, userSummoned ->
+                activeToy = type
+                cat.onToyChanged(userSummoned)
+                notifyStateChanged(this)
+            },
+        )
+        cat.toyTargetProvider = { toys.currentTarget() }
+        cat.onToyInteract = { cx, cy, right, air -> toys.onCatInteract(cx, cy, right, air) }
+        cat.onBoundsChanged = { rect -> toys.updateBounds(rect) }
+
+        controller = cat
+        toyManager = toys
+
+        cat.start(PetPrefs.sizePercent(this), PetPrefs.speedPercent(this), explore)
+        toys.start(autoButterfly, explore)
 
         PetPrefs.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
         displayManager.registerDisplayListener(displayListener, mainHandler)
@@ -112,12 +196,25 @@ class PetService : Service() {
         } else {
             registerReceiver(screenReceiver, filter)
         }
+        notifyStateChanged(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_SPAWN_TOY -> {
+                val typeName = intent.getStringExtra(EXTRA_TOY_TYPE)
+                val type = typeName?.let { runCatching { ToyType.valueOf(it) }.getOrNull() }
+                if (type != null) {
+                    toyManager?.spawnToy(type, userSummoned = true)
+                }
+            }
+            ACTION_CLEAR_TOY -> {
+                toyManager?.dismissToy()
+            }
         }
         return START_STICKY
     }
@@ -129,6 +226,9 @@ class PetService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        activeToy = null
+        toyManager?.destroy()
+        toyManager = null
         controller?.let {
             it.destroy()
             PetPrefs.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
@@ -140,6 +240,7 @@ class PetService : Service() {
         }
         controller = null
         mainHandler.removeCallbacksAndMessages(null)
+        notifyStateChanged(this)
         super.onDestroy()
     }
 
@@ -161,6 +262,12 @@ class PetService : Service() {
             Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val openToys = PendingIntent.getActivity(
+            this, 2,
+            Intent(this, ToyPickerActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val stop = PendingIntent.getService(
             this, 1,
             Intent(this, PetService::class.java).setAction(ACTION_STOP),
@@ -174,6 +281,13 @@ class PetService : Service() {
             .setOngoing(true)
             .setShowWhen(false)
             .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_toys),
+                    getString(R.string.notification_toys),
+                    openToys,
+                ).build()
+            )
+            .addAction(
                 Notification.Action.Builder(null as Icon?, getString(R.string.notification_stop), stop).build()
             )
             .build()
@@ -185,7 +299,7 @@ class PetService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             true
-        } catch (e: IllegalStateException) {
+        } catch (_: IllegalStateException) {
             // ForegroundServiceStartNotAllowedException (Android 12+) hereda de IllegalStateException.
             false
         }

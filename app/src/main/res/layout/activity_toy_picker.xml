@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/picker_backdrop"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/picker_scrim"
+    android:padding="24dp">
+
+    <LinearLayout
+        android:id="@+id/picker_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/toys_picker_title"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="14dp"
+            android:text="@string/toys_picker_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/pick_laser"
+                android:layout_width="0dp"
+                android:layout_height="84dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_toy_button"
+                android:drawableTop="@drawable/ic_toy_laser"
+                android:drawablePadding="6dp"
+                android:gravity="center"
+                android:padding="10dp"
+                android:stateListAnimator="@null"
+                android:text="@string/toy_laser"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/pick_yarn"
+                android:layout_width="0dp"
+                android:layout_height="84dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_toy_button"
+                android:drawableTop="@drawable/ic_toy_yarn"
+                android:drawablePadding="6dp"
+                android:gravity="center"
+                android:padding="10dp"
+                android:stateListAnimator="@null"
+                android:text="@string/toy_yarn"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/pick_feather"
+                android:layout_width="0dp"
+                android:layout_height="84dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_toy_button"
+                android:drawableTop="@drawable/ic_toy_feather"
+                android:drawablePadding="6dp"
+                android:gravity="center"
+                android:padding="10dp"
+                android:stateListAnimator="@null"
+                android:text="@string/toy_feather"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/pick_butterfly"
+                android:layout_width="0dp"
+                android:layout_height="84dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_toy_button"
+                android:drawableTop="@drawable/ic_toy_butterfly"
+                android:drawablePadding="6dp"
+                android:gravity="center"
+                android:padding="10dp"
+                android:stateListAnimator="@null"
+                android:text="@string/toy_butterfly"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/pick_clear"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_button_outline"
+            android:stateListAnimator="@null"
+            android:text="@string/toy_clear"
+            android:textAllCaps="false"
+            android:textColor="@color/accent"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

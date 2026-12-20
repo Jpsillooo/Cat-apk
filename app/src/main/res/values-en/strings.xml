@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Michi</string>
-    <string name="subtitle">A little cat living inside your tablet</string>
+    <string name="subtitle">A little cat on your phone or tablet</string>
 
     <string name="permission_title">Overlay permission</string>
     <string name="permission_granted">Granted: Michi can roam on top of other apps.</string>
@@ -14,17 +14,37 @@
     <string name="start_pet">Let Michi out</string>
     <string name="stop_pet">Bring Michi home</string>
 
+    <string name="toys_title">Toys</string>
+    <string name="toys_idle_status">Pick a toy to place on screen (one at a time).</string>
+    <string name="toys_active_status">On screen: %1$s. Long-press the toy to close it with the X.</string>
+    <string name="toys_picker_title">Toys for Michi</string>
+    <string name="toys_picker_hint">Toys disappear after 30 s idle or by long-pressing for the X.</string>
+    <string name="toy_laser">Laser pointer</string>
+    <string name="toy_yarn">Yarn ball</string>
+    <string name="toy_feather">Feather wand</string>
+    <string name="toy_butterfly">Butterfly</string>
+    <string name="toy_clear">Remove toy</string>
+    <string name="auto_butterfly_label">Spontaneous butterfly</string>
+    <string name="auto_butterfly_desc">Appears on its own from time to time</string>
+
     <string name="prefs_title">Preferences</string>
     <string name="size_label">Size</string>
     <string name="speed_label">Speed</string>
     <string name="percent_value">%1$d %%</string>
+    <string name="explore_full_screen_label">Explore full screen</string>
+    <string name="explore_full_screen_desc">Climbs walls and walks across the ceiling</string>
 
     <string name="tips_title">How to play with Michi</string>
-    <string name="tips_body">• Tap the cat: it plays with its paws or stretches.\n• Double tap: it jumps. If it is sitting it curls up to sleep, and if it is asleep it wakes up.\n• Long-press or drag: pick it up. Let go (or toss it) and it lands gently.\n• Touches outside the cat go straight to your apps.</string>
+    <string name="tips_body">• Stroke slowly over the cat: pet it and hearts float up; stroke its head to make it look up, and keep petting for a few seconds to put it to sleep.\n• Hold (0.4 s) or swipe fast: pick it up and toss it. Release near a wall or ceiling and it grabs on.\n• Tap: plays with its paws or stretches (tapping repeatedly makes it meow).\n• Double tap: jumps; curls up to sleep when sitting, or wakes up when asleep.\n• Toys: summon them here, from the notification, or from the Quick Settings tile. Long-press a toy to show the close X.</string>
 
     <string name="notification_channel">Michi on screen</string>
     <string name="notification_channel_desc">Keeps Michi alive on top of other apps.</string>
     <string name="notification_title">Michi is roaming your screen</string>
     <string name="notification_text">Tap to open settings.</string>
+    <string name="notification_toys">Toys</string>
     <string name="notification_stop">Bring Michi home</string>
+
+    <string name="tile_label">Michi Toys</string>
+    <string name="tile_subtitle_ready">Pick a toy</string>
+    <string name="tile_subtitle_sleeping">At home</string>
 </resources>

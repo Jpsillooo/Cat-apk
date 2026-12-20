@@ -9,14 +9,16 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.Button
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
 /**
- * Pantalla mínima de ajustes: conceder el permiso de superposición,
- * soltar/guardar al gato y ajustar tamaño y velocidad.
+ * Pantalla de ajustes de Michi: permiso de superposición, soltar/guardar al gato,
+ * juguetes, exploración de toda la pantalla y ajustes de tamaño y velocidad.
  */
 class SettingsActivity : Activity() {
 
@@ -24,19 +26,29 @@ class SettingsActivity : Activity() {
     private lateinit var toggleButton: Button
     private lateinit var permissionText: TextView
     private lateinit var permissionButton: Button
+    private lateinit var toysStatus: TextView
+    private lateinit var toyClearBtn: Button
+    private lateinit var toyButtons: Map<ToyType, Button>
     private lateinit var sizeValue: TextView
     private lateinit var speedValue: TextView
+    private lateinit var exploreSwitch: Switch
+    private lateinit var autoButterflySwitch: Switch
     private lateinit var preview: CatPreviewView
 
-    /** Si el usuario pulsa "Soltar" sin permiso, lo soltamos al volver con el permiso. */
+    /** Si el usuario pulsa "Soltar" o un juguete sin permiso, actuamos al volver con él. */
     private var startAfterPermission = false
+    private var pendingToyAfterPermission: ToyType? = null
+
+    private val serviceListener: () -> Unit = {
+        runOnUiThread { updateUi() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
 
         // Desde Android 15 la app se dibuja de borde a borde: respetamos las barras del sistema.
-        val root = findViewById<android.view.View>(R.id.root)
+        val root = findViewById<View>(R.id.root)
         root.setOnApplyWindowInsetsListener { v, insets ->
             @Suppress("DEPRECATION")
             v.setPadding(
@@ -52,14 +64,35 @@ class SettingsActivity : Activity() {
         toggleButton = findViewById(R.id.toggle_button)
         permissionText = findViewById(R.id.permission_text)
         permissionButton = findViewById(R.id.permission_button)
+        toysStatus = findViewById(R.id.toys_status)
+        toyClearBtn = findViewById(R.id.toy_clear_btn)
         sizeValue = findViewById(R.id.size_value)
         speedValue = findViewById(R.id.speed_value)
+        exploreSwitch = findViewById(R.id.explore_switch)
+        autoButterflySwitch = findViewById(R.id.auto_butterfly_switch)
         preview = findViewById(R.id.preview)
 
+        toyButtons = mapOf(
+            ToyType.LASER to findViewById(R.id.toy_laser_btn),
+            ToyType.YARN to findViewById(R.id.toy_yarn_btn),
+            ToyType.FEATHER to findViewById(R.id.toy_feather_btn),
+            ToyType.BUTTERFLY to findViewById(R.id.toy_butterfly_btn),
+        )
+
         startAfterPermission = savedInstanceState?.getBoolean(KEY_START_AFTER, false) ?: false
+        pendingToyAfterPermission = savedInstanceState?.getString(KEY_PENDING_TOY)
+            ?.let { runCatching { ToyType.valueOf(it) }.getOrNull() }
 
         toggleButton.setOnClickListener { onToggle() }
         permissionButton.setOnClickListener { openOverlaySettings() }
+
+        for ((type, button) in toyButtons) {
+            button.setOnClickListener { onToyClicked(type) }
+        }
+        toyClearBtn.setOnClickListener {
+            PetService.clearToy(this)
+            updateUi()
+        }
 
         setupSeekBar(
             findViewById(R.id.size_seek), sizeValue,
@@ -73,18 +106,47 @@ class SettingsActivity : Activity() {
             PetPrefs.SPEED_MIN, PetPrefs.SPEED_MAX, PetPrefs.speedPercent(this),
         ) { value -> PetPrefs.setSpeedPercent(this, value) }
         preview.sizePercent = PetPrefs.sizePercent(this)
+
+        exploreSwitch.isChecked = PetPrefs.exploreFullScreen(this)
+        exploreSwitch.setOnCheckedChangeListener { _, checked ->
+            PetPrefs.setExploreFullScreen(this, checked)
+        }
+
+        autoButterflySwitch.isChecked = PetPrefs.autoButterfly(this)
+        autoButterflySwitch.setOnCheckedChangeListener { _, checked ->
+            PetPrefs.setAutoButterfly(this, checked)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_START_AFTER, startAfterPermission)
+        pendingToyAfterPermission?.let { outState.putString(KEY_PENDING_TOY, it.name) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        PetService.addStateListener(serviceListener)
+    }
+
+    override fun onStop() {
+        PetService.removeStateListener(serviceListener)
+        super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
-        if (startAfterPermission && Settings.canDrawOverlays(this)) {
-            startAfterPermission = false
-            startPet()
+        if (Settings.canDrawOverlays(this)) {
+            val toy = pendingToyAfterPermission
+            if (toy != null) {
+                pendingToyAfterPermission = null
+                startAfterPermission = false
+                requestNotificationPermissionOnce()
+                PetService.spawnToy(this, toy)
+            } else if (startAfterPermission) {
+                startAfterPermission = false
+                startPet()
+            }
         }
         updateUi()
     }
@@ -92,12 +154,28 @@ class SettingsActivity : Activity() {
     private fun onToggle() {
         if (PetService.isRunning) {
             PetService.stop(this)
-            updateUi(runningOverride = false)
+            updateUi(runningOverride = false, toyOverride = null)
         } else if (!Settings.canDrawOverlays(this)) {
             startAfterPermission = true
             openOverlaySettings()
         } else {
             startPet()
+        }
+    }
+
+    private fun onToyClicked(type: ToyType) {
+        if (!Settings.canDrawOverlays(this)) {
+            pendingToyAfterPermission = type
+            openOverlaySettings()
+            return
+        }
+        if (PetService.activeToy == type) {
+            PetService.clearToy(this)
+            updateUi(toyOverride = null)
+        } else {
+            requestNotificationPermissionOnce()
+            PetService.spawnToy(this, type)
+            updateUi(runningOverride = true, toyOverride = type)
         }
     }
 
@@ -107,16 +185,30 @@ class SettingsActivity : Activity() {
         updateUi(runningOverride = true)
     }
 
-    private fun updateUi(runningOverride: Boolean? = null) {
+    private fun updateUi(
+        runningOverride: Boolean? = null,
+        toyOverride: ToyType? = PetService.activeToy,
+    ) {
         val granted = Settings.canDrawOverlays(this)
         val running = runningOverride ?: PetService.isRunning
+        val activeToy = if (running) toyOverride else null
 
         statusText.setText(if (running) R.string.status_running else R.string.status_stopped)
         toggleButton.setText(if (running) R.string.stop_pet else R.string.start_pet)
 
         permissionText.setText(if (granted) R.string.permission_granted else R.string.permission_missing)
         permissionText.setTextColor(getColor(if (granted) R.color.ok else R.color.warning))
-        permissionButton.visibility = if (granted) android.view.View.GONE else android.view.View.VISIBLE
+        permissionButton.visibility = if (granted) View.GONE else View.VISIBLE
+
+        toysStatus.text = if (activeToy != null) {
+            getString(R.string.toys_active_status, getString(activeToy.labelRes))
+        } else {
+            getString(R.string.toys_idle_status)
+        }
+        for ((type, button) in toyButtons) {
+            button.isSelected = (type == activeToy)
+        }
+        toyClearBtn.visibility = if (activeToy != null) View.VISIBLE else View.GONE
     }
 
     private fun openOverlaySettings() {
@@ -126,10 +218,10 @@ class SettingsActivity : Activity() {
         )
         try {
             startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             try {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-            } catch (e2: ActivityNotFoundException) {
+            } catch (_: ActivityNotFoundException) {
                 Toast.makeText(this, R.string.permission_unavailable, Toast.LENGTH_LONG).show()
             }
         }
@@ -153,7 +245,6 @@ class SettingsActivity : Activity() {
         initial: Int,
         onChange: (Int) -> Unit,
     ) {
-        // Pasos de 10 %: el SeekBar va de 0 a N y se traduce a porcentaje.
         val steps = (max - min) / STEP
         seekBar.max = steps
         seekBar.progress = ((initial - min) / STEP).coerceIn(0, steps)
@@ -173,6 +264,7 @@ class SettingsActivity : Activity() {
     private companion object {
         const val STEP = 10
         const val KEY_START_AFTER = "start_after_permission"
+        const val KEY_PENDING_TOY = "pending_toy"
         const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
     }
 }

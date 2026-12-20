@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Caña con pluma en pixel art cálido. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <!-- Vara de madera -->
+    <path
+        android:fillColor="#FF3B2A1A"
+        android:pathData="M1,1h3v2h2v2h2v1h-2v-1h-2v-2h-2v-1h-1z" />
+    <path
+        android:fillColor="#FF9A6433"
+        android:pathData="M2,2h1v1h2v2h2v1h-1v-1h-2v-2h-2z" />
+    <!-- Hilo -->
+    <path
+        android:fillColor="#FF7A6552"
+        android:pathData="M8,5h1v2h1v2h-1v-2h-1z" />
+    <!-- Pluma (contorno) -->
+    <path
+        android:fillColor="#FF3B2A1A"
+        android:pathData="M8,8h4v1h2v2h1v2h-1v1h-2v1h-3v-1h-2v-2h-1v-2h1v-1h1z" />
+    <!-- Pluma (dorado y naranja) -->
+    <path
+        android:fillColor="#FFF0A642"
+        android:pathData="M8,9h3v1h2v2h-1v1h-3v-1h-2v-2h1z" />
+    <path
+        android:fillColor="#FFDF6C36"
+        android:pathData="M10,11h3v2h-1v1h-2v-1h-1v-1h1z" />
+    <path
+        android:fillColor="#FFFFF0C8"
+        android:pathData="M9,9h1v3h1v1h-1v-1h-1z" />
+</vector>

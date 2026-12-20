@@ -13,4 +13,6 @@
     <color name="ripple">#339A6433</color>
     <color name="preview_top">#FFFFF1DF</color>
     <color name="preview_bottom">#FFF3D9B8</color>
+    <color name="toy_selected_bg">#FFF9E7D2</color>
+    <color name="picker_scrim">#77000000</color>
 </resources>

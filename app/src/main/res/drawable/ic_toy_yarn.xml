@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ovillo de lana en pixel art cálido a juego con Michi. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <!-- Contorno oscuro -->
+    <path
+        android:fillColor="#FF3B2A1A"
+        android:pathData="M5,1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1h-6v-1h-2v-1h-1v-2h-1v-6h1v-2h1v-1h2z" />
+    <!-- Base terracota -->
+    <path
+        android:fillColor="#FFD96846"
+        android:pathData="M5,2h6v1h2v2h1v6h-1v2h-2v1h-6v-1h-2v-2h-1v-6h1v-2h2z" />
+    <!-- Hebras claras -->
+    <path
+        android:fillColor="#FFF3A784"
+        android:pathData="M5,3h3v1h-2v1h-1z M4,6h2v1h2v1h-3v-1h-1z M8,4h2v1h2v1h-2v-1h-2z M6,10h3v1h2v1h-3v-1h-2z" />
+    <!-- Surcos oscuros de lana -->
+    <path
+        android:fillColor="#FFA23E24"
+        android:pathData="M7,3h2v1h2v1h1v1h-2v-1h-2v-1h-1z M3,8h2v1h3v1h2v1h-3v-1h-3v-1h-1z M9,8h3v1h-1v1h-2z M4,12h4v1h-4z" />
+    <!-- Hebra suelta -->
+    <path
+        android:fillColor="#FFD96846"
+        android:pathData="M12,13h2v1h1v1h-2v-1h-1z" />
+</vector>

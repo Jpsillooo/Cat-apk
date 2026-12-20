@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Puntero láser en pixel art (paleta cálida). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#44FF3B30"
+        android:pathData="M5,2h6v1h2v2h1v6h-1v2h-2v1h-6v-1h-2v-2h-1v-6h1v-2h2z" />
+    <path
+        android:fillColor="#FFFF3B30"
+        android:pathData="M6,4h4v1h2v1h1v4h-1v1h-2v1h-4v-1h-2v-1h-1v-4h1v-1h2z" />
+    <path
+        android:fillColor="#FFFF9A84"
+        android:pathData="M6,6h4v4h-4z" />
+    <path
+        android:fillColor="#FFFFF3EC"
+        android:pathData="M7,7h2v2h-2z" />
+</vector>

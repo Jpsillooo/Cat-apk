@@ -13,7 +13,7 @@ import kotlin.math.min
 
 /**
  * Vista previa de la pantalla de ajustes: muestra a Michi al tamaño real elegido
- * y va pasando por sus animaciones. Tocarla salta a la siguiente.
+ * (adaptado a móvil o tableta) y va pasando por sus animaciones. Tocarla salta a la siguiente.
  */
 class CatPreviewView @JvmOverloads constructor(
     context: Context,
@@ -25,15 +25,18 @@ class CatPreviewView @JvmOverloads constructor(
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val dst = RectF()
 
-    private val demo = listOf(
-        Clips.IDLE to 4_000L,
-        Clips.WALK to 2_400L,
-        Clips.SIT to 5_000L,
-        Clips.PLAY to 2_400L,
-        Clips.RUN to 1_600L,
-        Clips.STRETCH to 3_000L,
-        Clips.SLEEP to 4_500L,
-    )
+    private val demo: List<Pair<Clip, Long>> = buildList {
+        add(Clips.IDLE to 4_000L)
+        add(Clips.WALK to 2_400L)
+        add(Clips.SIT to 4_500L)
+        if (sprites.hasExtra) add(Clips.PURR to 3_200L)
+        add(Clips.PLAY to 2_400L)
+        add(Clips.RUN to 1_600L)
+        if (sprites.hasExtra) add(Clips.MEOW to 1_600L)
+        add(Clips.STRETCH to 3_000L)
+        if (sprites.hasExtra) add(Clips.YAWN to 2_000L)
+        add(Clips.SLEEP to 4_000L)
+    }
     private var index = 0
     private var segmentStart = SystemClock.uptimeMillis()
 
@@ -52,26 +55,27 @@ class CatPreviewView @JvmOverloads constructor(
         if (now - segmentStart >= demo[index].second) nextClip(now)
         val clip = demo[index].first
         val elapsed = now - segmentStart
-        val box = sprites.box(clip.anim)
+        val anim = clip.anim
+        val box = sprites.box(anim)
 
         val margin = 16f * density
-        val wanted = PetPrefs.BASE_HEIGHT_DP * density * (sizePercent / 100f) / sprites.standingHeight
-        // Si el gato es más grande que la tarjeta, se reduce para que quepa.
-        val fit = min(
+        val baseScale = PetPrefs.baseHeightDp(context) * density * (sizePercent / 100f) / sprites.standingHeight
+        val fitBase = min(
             (height - 2 * margin) / (sprites.box(Anim.JUMP).height().coerceAtLeast(sprites.standingHeight)),
             (width - 2 * margin) / (2 * sprites.maxHalfWidth),
         )
-        val scale = min(wanted, fit)
+        val scale = min(baseScale, fitBase) * sprites.scaleMultiplier(anim)
+        val anchorX = sprites.anchorX(anim)
 
         val cx = width / 2f
         val baseline = height - margin
         dst.set(
-            cx + (box.left - sprites.anchorX) * scale,
+            cx + (box.left - anchorX) * scale,
             baseline - box.height() * scale,
-            cx + (box.right - sprites.anchorX) * scale,
+            cx + (box.right - anchorX) * scale,
             baseline,
         )
-        canvas.drawBitmap(sprites.frame(clip.anim, clip.frameAt(elapsed)), null, dst, paint)
+        canvas.drawBitmap(sprites.frame(anim, clip.frameAt(elapsed)), null, dst, paint)
 
         val untilFrame = clip.timeToNextChange(elapsed) ?: Long.MAX_VALUE
         val untilSegment = demo[index].second - elapsed

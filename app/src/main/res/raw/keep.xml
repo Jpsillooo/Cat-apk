@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Evita que el reductor de recursos elimine la segunda hoja opcional en builds de release. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/cat_sprite_sheet_2" />

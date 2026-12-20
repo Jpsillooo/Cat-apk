@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Michi</string>
-    <string name="subtitle">Un gatito que vive en tu tableta</string>
+    <string name="subtitle">Un gatito en tu móvil o tableta</string>
 
     <string name="permission_title">Permiso de superposición</string>
     <string name="permission_granted">Concedido: Michi puede pasearse sobre otras apps.</string>
@@ -14,17 +14,37 @@
     <string name="start_pet">Soltar a Michi</string>
     <string name="stop_pet">Guardar a Michi</string>
 
+    <string name="toys_title">Juguetes</string>
+    <string name="toys_idle_status">Elige un juguete para sacarlo en pantalla (uno cada vez).</string>
+    <string name="toys_active_status">En pantalla: %1$s. Mantén pulsado el juguete para cerrarlo con la X.</string>
+    <string name="toys_picker_title">Juguetes para Michi</string>
+    <string name="toys_picker_hint">Se retiran solos tras 30 s sin usarse o manteniendo pulsado (X).</string>
+    <string name="toy_laser">Puntero láser</string>
+    <string name="toy_yarn">Ovillo de lana</string>
+    <string name="toy_feather">Caña con pluma</string>
+    <string name="toy_butterfly">Mariposa</string>
+    <string name="toy_clear">Quitar juguete</string>
+    <string name="auto_butterfly_label">Mariposa espontánea</string>
+    <string name="auto_butterfly_desc">Aparece sola de vez en cuando por la pantalla</string>
+
     <string name="prefs_title">Preferencias</string>
     <string name="size_label">Tamaño</string>
     <string name="speed_label">Velocidad</string>
     <string name="percent_value">%1$d %%</string>
+    <string name="explore_full_screen_label">Explorar toda la pantalla</string>
+    <string name="explore_full_screen_desc">Trepa por las paredes y pasea por el techo</string>
 
     <string name="tips_title">Cómo jugar con Michi</string>
-    <string name="tips_body">• Toca al gato: juega con sus patitas o se estira.\n• Doble toque: salta. Si está sentado se acurruca a dormir, y si duerme se despierta.\n• Mantén pulsado o arrastra: lo coges en brazos. Suéltalo (o lánzalo) y caerá con suavidad.\n• Los toques fuera del gato llegan a tus apps con normalidad.</string>
+    <string name="tips_body">• Desliza el dedo despacio sobre el gato: lo acaricias y salen corazones; en la cabeza levanta la mirada, y si sigues unos segundos se duerme.\n• Mantén pulsado (0,4 s) o desliza rápido: lo coges en brazos y puedes lanzarlo. Si lo sueltas pegado a una pared o al techo, se agarra.\n• Toque: juega con sus patitas o se estira (varios toques seguidos le hacen maullar).\n• Doble toque: salta; sentado se acurruca a dormir y dormido se despierta.\n• Juguetes: sácalos desde aquí, desde la notificación o desde el acceso rápido de Ajustes rápidos. Mantén pulsado un juguete para ver la X de cerrar.</string>
 
     <string name="notification_channel">Michi en pantalla</string>
     <string name="notification_channel_desc">Mantiene a Michi vivo sobre otras aplicaciones.</string>
     <string name="notification_title">Michi está paseando por tu pantalla</string>
     <string name="notification_text">Toca para abrir los ajustes.</string>
+    <string name="notification_toys">Juguetes</string>
     <string name="notification_stop">Guardar a Michi</string>
+
+    <string name="tile_label">Juguetes de Michi</string>
+    <string name="tile_subtitle_ready">Elegir juguete</string>
+    <string name="tile_subtitle_sleeping">En casa</string>
 </resources>
