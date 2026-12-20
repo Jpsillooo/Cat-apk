@@ -21,7 +21,30 @@ jobs:
       - name: Preparar Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Preparar firma de release (si los secretos están configurados)
+        env:
+          MICHI_KEYSTORE_BASE64: ${{ secrets.MICHI_KEYSTORE_BASE64 }}
+          MICHI_KEYSTORE_PASSWORD: ${{ secrets.MICHI_KEYSTORE_PASSWORD }}
+          MICHI_KEY_ALIAS: ${{ secrets.MICHI_KEY_ALIAS }}
+          MICHI_KEY_PASSWORD: ${{ secrets.MICHI_KEY_PASSWORD }}
+        run: |
+          if [ -n "$MICHI_KEYSTORE_BASE64" ] && [ -n "$MICHI_KEYSTORE_PASSWORD" ] && [ -n "$MICHI_KEY_ALIAS" ] && [ -n "$MICHI_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/michi-release.jks"
+            printf '%s' "$MICHI_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_PATH"
+            echo "MICHI_KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "Firma fija de release configurada correctamente."
+          else
+            echo "Secretos de firma no configurados: se usará la clave de depuración."
+          fi
+
+      - name: Ejecutar tests unitarios
+        run: ./gradlew --no-daemon testDebugUnitTest
+
       - name: Compilar APK de depuración y de release
+        env:
+          MICHI_KEYSTORE_PASSWORD: ${{ secrets.MICHI_KEYSTORE_PASSWORD }}
+          MICHI_KEY_ALIAS: ${{ secrets.MICHI_KEY_ALIAS }}
+          MICHI_KEY_PASSWORD: ${{ secrets.MICHI_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleDebug assembleRelease
 
       - name: Renombrar APKs

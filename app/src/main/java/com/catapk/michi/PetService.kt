@@ -21,6 +21,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.service.quicksettings.TileService
+import android.util.Log
 import android.view.Display
 import android.view.WindowManager
 import java.util.concurrent.CopyOnWriteArrayList
@@ -32,6 +33,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class PetService : Service() {
 
     companion object {
+        private const val TAG = "PetService"
         private const val CHANNEL_ID = "michi"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "com.catapk.michi.action.STOP"
@@ -66,7 +68,8 @@ class PetService : Service() {
                     context.applicationContext,
                     ComponentName(context.applicationContext, MichiTileService::class.java),
                 )
-            } catch (_: RuntimeException) {
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "No se pudo actualizar el mosaico de Ajustes rápidos", e)
             }
         }
 
@@ -100,13 +103,13 @@ class PetService : Service() {
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            PetPrefs.KEY_SIZE, PetPrefs.KEY_SPEED, PetPrefs.KEY_EXPLORE_FULL_SCREEN -> {
-                val explore = PetPrefs.exploreFullScreen(this)
-                controller?.setSettings(PetPrefs.sizePercent(this), PetPrefs.speedPercent(this), explore)
-                toyManager?.setSettings(PetPrefs.autoButterfly(this), explore)
+            PetPrefs.KEY_SIZE, PetPrefs.KEY_SPEED, PetPrefs.KEY_MOTION_MODE -> {
+                val mode = PetPrefs.motionMode(this)
+                controller?.setSettings(PetPrefs.sizePercent(this), PetPrefs.speedPercent(this), mode)
+                toyManager?.setSettings(PetPrefs.autoButterfly(this), mode)
             }
             PetPrefs.KEY_AUTO_BUTTERFLY -> {
-                toyManager?.setSettings(PetPrefs.autoButterfly(this), PetPrefs.exploreFullScreen(this))
+                toyManager?.setSettings(PetPrefs.autoButterfly(this), PetPrefs.motionMode(this))
             }
         }
     }
@@ -148,7 +151,6 @@ class PetService : Service() {
         }
 
         val displayManager = getSystemService(DisplayManager::class.java)
-        // En Android 11+ las ventanas superpuestas se crean desde un "window context".
         val windowContext: Context = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val display = displayManager.getDisplay(Display.DEFAULT_DISPLAY)
             createDisplayContext(display)
@@ -158,7 +160,7 @@ class PetService : Service() {
         }
         val windowManager = windowContext.getSystemService(WindowManager::class.java)
 
-        val explore = PetPrefs.exploreFullScreen(this)
+        val mode = PetPrefs.motionMode(this)
         val autoButterfly = PetPrefs.autoButterfly(this)
 
         val cat = CatController(windowContext, windowManager) {
@@ -182,8 +184,8 @@ class PetService : Service() {
         controller = cat
         toyManager = toys
 
-        cat.start(PetPrefs.sizePercent(this), PetPrefs.speedPercent(this), explore)
-        toys.start(autoButterfly, explore)
+        cat.start(PetPrefs.sizePercent(this), PetPrefs.speedPercent(this), mode)
+        toys.start(autoButterfly, mode)
 
         PetPrefs.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
         displayManager.registerDisplayListener(displayListener, mainHandler)
@@ -235,7 +237,8 @@ class PetService : Service() {
             getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
             try {
                 unregisterReceiver(screenReceiver)
-            } catch (_: IllegalArgumentException) {
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Receptor de pantalla ya desregistrado", e)
             }
         }
         controller = null
@@ -299,8 +302,8 @@ class PetService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             true
-        } catch (_: IllegalStateException) {
-            // ForegroundServiceStartNotAllowedException (Android 12+) hereda de IllegalStateException.
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "El sistema impidió iniciar el servicio en primer plano", e)
             false
         }
     }

@@ -28,14 +28,17 @@
     <string name="auto_butterfly_desc">Appears on its own from time to time</string>
 
     <string name="prefs_title">Preferences</string>
+    <string name="motion_mode_label">Roaming area</string>
+    <string name="mode_full_screen">Full screen</string>
+    <string name="mode_bottom_only">Bottom edge only</string>
+    <string name="mode_full_screen_desc">Roams freely in 2D across the whole screen, switching to top-down view when moving vertically.</string>
+    <string name="mode_bottom_only_desc">Classic mode: walks along the bottom edge with downward gravity.</string>
     <string name="size_label">Size</string>
     <string name="speed_label">Speed</string>
     <string name="percent_value">%1$d %%</string>
-    <string name="explore_full_screen_label">Explore full screen</string>
-    <string name="explore_full_screen_desc">Climbs walls and walks across the ceiling</string>
 
     <string name="tips_title">How to play with Michi</string>
-    <string name="tips_body">• Stroke slowly over the cat: pet it and hearts float up; stroke its head to make it look up, and keep petting for a few seconds to put it to sleep.\n• Hold (0.4 s) or swipe fast: pick it up and toss it. Release near a wall or ceiling and it grabs on.\n• Tap: plays with its paws or stretches (tapping repeatedly makes it meow).\n• Double tap: jumps; curls up to sleep when sitting, or wakes up when asleep.\n• Toys: summon them here, from the notification, or from the Quick Settings tile. Long-press a toy to show the close X.</string>
+    <string name="tips_body">• Stroke slowly over the cat: pet it and hearts float up; stroke its head to make it look up, and keep petting for a few seconds to put it to sleep.\n• Hold (0.4 s) or swipe fast: pick it up and toss it. In “Full screen” mode it slides with friction and bounces off the edges.\n• Tap: plays with its paws or stretches (tapping repeatedly makes it meow).\n• Double tap: jumps; curls up to sleep when sitting, or wakes up when asleep.\n• Toys: summon them here, from the notification, or from the Quick Settings tile. Long-press a toy to show the close X.</string>
 
     <string name="notification_channel">Michi on screen</string>
     <string name="notification_channel_desc">Keeps Michi alive on top of other apps.</string>

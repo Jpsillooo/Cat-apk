@@ -26,16 +26,17 @@ class CatPreviewView @JvmOverloads constructor(
     private val dst = RectF()
 
     private val demo: List<Pair<Clip, Long>> = buildList {
-        add(Clips.IDLE to 4_000L)
-        add(Clips.WALK to 2_400L)
-        add(Clips.SIT to 4_500L)
-        if (sprites.hasExtra) add(Clips.PURR to 3_200L)
-        add(Clips.PLAY to 2_400L)
+        add(Clips.IDLE to 3_600L)
+        add(Clips.WALK to 2_200L)
+        if (sprites.hasTop) add(Clips.TOP_WALK to 2_200L)
+        add(Clips.SIT to 4_000L)
+        if (sprites.hasExtra) add(Clips.PURR to 3_000L)
+        add(Clips.PLAY to 2_200L)
         add(Clips.RUN to 1_600L)
         if (sprites.hasExtra) add(Clips.MEOW to 1_600L)
-        add(Clips.STRETCH to 3_000L)
+        add(Clips.STRETCH to 2_800L)
         if (sprites.hasExtra) add(Clips.YAWN to 2_000L)
-        add(Clips.SLEEP to 4_000L)
+        add(Clips.SLEEP to 3_600L)
     }
     private var index = 0
     private var segmentStart = SystemClock.uptimeMillis()

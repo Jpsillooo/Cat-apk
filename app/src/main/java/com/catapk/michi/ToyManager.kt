@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
@@ -33,12 +34,13 @@ import kotlin.random.Random
  * pequeña y ajustada a su tamaño, para que el resto de la pantalla pase todos los toques
  * a las demás apps.
  *
- * También programa la aparición espontánea de la mariposa cuando está activada en ajustes.
+ * En modo [MotionMode.FULL_SCREEN] el ovillo rueda en 2D con rozamiento sin gravedad y el
+ * puntero láser se mueve libremente por toda la pantalla; en [MotionMode.BOTTOM_ONLY] el
+ * ovillo cae con gravedad hacia el borde inferior.
  *
- * Batería: solo usa [Choreographer] mientras el juguete se está moviendo o animando; si
- * queda en reposo (p. ej. el ovillo quieto en el suelo o la pluma sin oscilar) detiene el
- * vsync y solo mantiene el temporizador de apagado automático (~30 s). Con la pantalla
- * apagada se pausa por completo.
+ * Batería: solo usa [Choreographer] mientras el juguete se está moviendo o animando; cuando
+ * se detiene apaga el vsync y conserva solo el temporizador de retirada (~30 s). Con la
+ * pantalla apagada se pausa por completo.
  */
 class ToyManager(
     private val context: Context,
@@ -56,7 +58,7 @@ class ToyManager(
     private var bounds = Rect(boundsProvider())
     private var paused = false
     private var autoButterflyEnabled = true
-    private var exploreFullScreen = true
+    private var motionMode = MotionMode.FULL_SCREEN
 
     var activeType: ToyType? = null
         private set
@@ -69,7 +71,7 @@ class ToyManager(
     private var winW = 1
     private var winH = 1
     private var toyScale = 1f
-    private var x = 0f // centro visual en pantalla (en la caña: punto de agarre superior)
+    private var x = 0f
     private var y = 0f
     private var vx = 0f
     private var vy = 0f
@@ -78,25 +80,25 @@ class ToyManager(
     private var lastUserTouchTime = 0L
     private var spawnTime = 0L
 
-    // Estado específico del láser
+    // Estado del láser
     private var laserAutoMove = false
     private var laserAutoStart = 0L
     private var laserTargetX = 0f
     private var laserTargetY = 0f
     private var laserPauseUntil = 0L
 
-    // Estado específico del ovillo de lana
+    // Estado del ovillo de lana
     private var yarnAngleDeg = 0f
     private var yarnRadiusPx = 22f
 
-    // Estado específico de la caña con pluma (péndulo)
-    private var cordLengthPx = 64f
+    // Estado de la caña con pluma (péndulo)
+    private var cordLengthPx = 56f
     private var pendulumAngle = 0.25f
     private var pendulumOmega = 0f
     private var prevHandX = 0f
     private var prevHandVx = 0f
 
-    // Estado específico de la mariposa
+    // Estado de la mariposa
     private var butterflyTargetX = 0f
     private var butterflyTargetY = 0f
     private var butterflyPhase = 0f
@@ -141,16 +143,21 @@ class ToyManager(
     // Ciclo de vida y configuración
     // ---------------------------------------------------------------------------------
 
-    fun start(autoButterfly: Boolean, explore: Boolean) {
+    fun start(autoButterfly: Boolean, mode: MotionMode) {
         autoButterflyEnabled = autoButterfly
-        exploreFullScreen = explore
+        motionMode = mode
         bounds.set(boundsProvider())
         scheduleAutoButterfly()
     }
 
-    fun setSettings(autoButterfly: Boolean, explore: Boolean) {
+    fun setSettings(autoButterfly: Boolean, mode: MotionMode) {
+        val modeChanged = motionMode != mode
         autoButterflyEnabled = autoButterfly
-        exploreFullScreen = explore
+        motionMode = mode
+        if (modeChanged && activeType == ToyType.YARN && attached && !paused && needsContinuousLoop()) {
+            lastFrameTime = SystemClock.uptimeMillis()
+            scheduleFrame()
+        }
         if (autoButterflyEnabled && activeType == null && !paused) {
             scheduleAutoButterfly()
         } else if (!autoButterflyEnabled) {
@@ -225,45 +232,60 @@ class ToyManager(
 
         when (type) {
             ToyType.LASER -> {
-                winW = (50f * density * toyScale).roundToInt()
-                winH = (50f * density * toyScale).roundToInt()
-                x = bounds.exactCenterX() + (rng.nextFloat() - 0.5f) * bounds.width() * 0.35f
-                y = bounds.bottom - 52f * density * toyScale
+                winW = (46f * density * toyScale).roundToInt()
+                winH = (46f * density * toyScale).roundToInt()
+                x = bounds.exactCenterX() + (rng.nextFloat() - 0.5f) * bounds.width() * 0.4f
+                y = if (motionMode == MotionMode.FULL_SCREEN) {
+                    bounds.top + bounds.height() * (0.3f + rng.nextFloat() * 0.4f)
+                } else {
+                    bounds.bottom - 52f * density * toyScale
+                }
                 laserAutoMove = true
                 laserAutoStart = now
                 laserPauseUntil = now + 200L
                 pickNextLaserTarget()
             }
             ToyType.YARN -> {
-                winW = (58f * density * toyScale).roundToInt()
-                winH = (58f * density * toyScale).roundToInt()
-                yarnRadiusPx = 22f * density * toyScale
+                winW = (54f * density * toyScale).roundToInt()
+                winH = (54f * density * toyScale).roundToInt()
+                yarnRadiusPx = 21f * density * toyScale
                 yarnAngleDeg = 0f
                 x = bounds.exactCenterX() + (rng.nextFloat() - 0.5f) * bounds.width() * 0.35f
-                y = bounds.top + bounds.height() * 0.35f
-                vx = (if (rng.nextBoolean()) 1f else -1f) * (120f + rng.nextFloat() * 140f) * density
-                vy = -80f * density
+                y = bounds.top + bounds.height() * (0.32f + rng.nextFloat() * 0.25f)
+                val angle = rng.nextFloat() * (2.0 * PI)
+                val spd = (150f + rng.nextFloat() * 140f) * density
+                if (motionMode == MotionMode.FULL_SCREEN) {
+                    vx = (cos(angle) * spd).toFloat()
+                    vy = (sin(angle) * spd).toFloat()
+                } else {
+                    vx = (if (rng.nextBoolean()) 1f else -1f) * spd
+                    vy = -80f * density
+                }
             }
             ToyType.FEATHER -> {
-                cordLengthPx = 56f * density * toyScale
-                winW = (128f * density * toyScale).roundToInt()
-                winH = (124f * density * toyScale).roundToInt()
-                x = bounds.exactCenterX() + (rng.nextFloat() - 0.5f) * bounds.width() * 0.28f
-                y = (bounds.bottom - 165f * density * toyScale).coerceAtLeast(bounds.top + 48f * density)
+                cordLengthPx = 54f * density * toyScale
+                winW = (118f * density * toyScale).roundToInt()
+                winH = (118f * density * toyScale).roundToInt()
+                x = bounds.exactCenterX() + (rng.nextFloat() - 0.5f) * bounds.width() * 0.3f
+                y = if (motionMode == MotionMode.FULL_SCREEN) {
+                    bounds.top + bounds.height() * 0.32f
+                } else {
+                    (bounds.bottom - 160f * density * toyScale).coerceAtLeast(bounds.top + 48f * density)
+                }
                 pendulumAngle = if (rng.nextBoolean()) 0.45f else -0.45f
                 pendulumOmega = 0f
                 prevHandX = x
                 prevHandVx = 0f
             }
             ToyType.BUTTERFLY -> {
-                winW = (58f * density * toyScale).roundToInt()
-                winH = (48f * density * toyScale).roundToInt()
+                winW = (54f * density * toyScale).roundToInt()
+                winH = (44f * density * toyScale).roundToInt()
                 val fromLeft = rng.nextBoolean()
-                x = if (fromLeft) bounds.left + winW * 0.5f else bounds.right - winW * 0.5f
-                y = bounds.top + bounds.height() * (0.25f + rng.nextFloat() * 0.35f)
+                x = if (fromLeft) bounds.left + winW * 0.6f else bounds.right - winW * 0.6f
+                y = bounds.top + bounds.height() * (0.25f + rng.nextFloat() * 0.4f)
                 butterflyFacingRight = fromLeft
                 butterflyPhase = rng.nextFloat() * 6.28f
-                butterflyLifetimeMs = (22_000L + rng.nextInt(7_000))
+                butterflyLifetimeMs = 22_000L + rng.nextInt(7_000)
                 butterflyLeaving = false
                 butterflyLeaveSide = if (fromLeft) 1 else -1
                 pickNextButterflyTarget()
@@ -295,10 +317,13 @@ class ToyManager(
         try {
             windowManager.addView(toyView, lp)
             attached = true
-        } catch (_: RuntimeException) {
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "No se pudo añadir la ventana del juguete $type", e)
             activeType = null
             params = null
             view = null
+            attached = false
+            onActiveToyChanged(null, false)
             return
         }
 
@@ -327,7 +352,8 @@ class ToyManager(
             attached = false
             try {
                 windowManager.removeViewImmediate(view)
-            } catch (_: RuntimeException) {
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Error retirando la ventana del juguete", e)
             }
         }
         view = null
@@ -352,11 +378,11 @@ class ToyManager(
             }
             ToyType.YARN -> ToyTarget(type, x, y, vx, vy, dragging, yarnRadiusPx)
             ToyType.LASER -> ToyTarget(type, x, y, vx, vy, dragging, 14f * density * toyScale)
-            ToyType.BUTTERFLY -> ToyTarget(type, x, y, vx, vy, dragging, 20f * density * toyScale)
+            ToyType.BUTTERFLY -> ToyTarget(type, x, y, vx, vy, dragging, 18f * density * toyScale)
         }
     }
 
-    /** El gato ha golpeado o se ha lanzado a por el juguete. */
+    /** El gato ha golpeado o saltado a por el juguete. */
     fun onCatInteract(catX: Float, catY: Float, catFacingRight: Boolean, isAirborne: Boolean) {
         val type = activeType ?: return
         if (!attached) return
@@ -365,14 +391,34 @@ class ToyManager(
         when (type) {
             ToyType.YARN -> {
                 if (dragging) return
-                val dir = when {
-                    x > catX + 4f -> 1f
-                    x < catX - 4f -> -1f
-                    catFacingRight -> 1f
-                    else -> -1f
+                if (motionMode == MotionMode.FULL_SCREEN) {
+                    // Empuje en 2D alejándolo del gato, con una ligera variación de ángulo.
+                    var dx = x - catX
+                    var dy = y - catY
+                    val d = hypot(dx, dy)
+                    if (d < 4f) {
+                        dx = if (catFacingRight) 1f else -1f
+                        dy = (rng.nextFloat() - 0.5f) * 0.8f
+                    } else {
+                        dx /= d
+                        dy /= d
+                    }
+                    val jitter = (rng.nextFloat() - 0.5f) * 0.55
+                    val jx = (dx * cos(jitter) - dy * sin(jitter)).toFloat()
+                    val jy = (dx * sin(jitter) + dy * cos(jitter)).toFloat()
+                    val speed = (300f + rng.nextFloat() * 240f) * density
+                    vx = jx * speed
+                    vy = jy * speed
+                } else {
+                    val dir = when {
+                        x > catX + 4f -> 1f
+                        x < catX - 4f -> -1f
+                        catFacingRight -> 1f
+                        else -> -1f
+                    }
+                    vx = dir * (270f + rng.nextFloat() * 210f) * density
+                    vy = -(if (isAirborne) 220f else 170f + rng.nextFloat() * 140f) * density
                 }
-                vx = dir * (270f + rng.nextFloat() * 210f) * density
-                vy = -(if (isAirborne) 220f else 170f + rng.nextFloat() * 140f) * density
                 lastFrameTime = now
                 scheduleFrame()
             }
@@ -383,17 +429,31 @@ class ToyManager(
                 scheduleFrame()
             }
             ToyType.BUTTERFLY -> {
-                // La mariposa siempre esquiva a Michi con suavidad: nunca la atrapa del todo.
-                val awayX = if (x >= catX) 1f else -1f
-                val escapeX = (x + awayX * (120f + rng.nextFloat() * 140f) * density)
-                    .coerceIn(bounds.left + winW * 0.7f, bounds.right - winW * 0.7f)
-                val escapeY = (min(y, catY) - (95f + rng.nextFloat() * 110f) * density)
-                    .coerceIn(bounds.top + winH * 0.8f, bounds.bottom - 120f * density)
-                butterflyTargetX = escapeX
-                butterflyTargetY = escapeY
-                vx = awayX * 220f * density
-                vy = -210f * density
-                butterflyFacingRight = awayX > 0f
+                // La mariposa siempre esquiva a Michi suavemente: nunca la atrapa del todo.
+                var dx = x - catX
+                var dy = y - catY
+                val d = hypot(dx, dy)
+                if (d < 4f) {
+                    dx = if (catFacingRight) 1f else -1f
+                    dy = -0.7f
+                } else {
+                    dx /= d
+                    dy /= d
+                }
+                val escapeDist = (130f + rng.nextFloat() * 140f) * density
+                val minX = bounds.left + winW * 0.7f
+                val maxX = (bounds.right - winW * 0.7f).coerceAtLeast(minX)
+                val minY = bounds.top + winH * 0.8f
+                val maxY = (bounds.bottom - 95f * density).coerceAtLeast(minY)
+                butterflyTargetX = (x + dx * escapeDist).coerceIn(minX, maxX)
+                butterflyTargetY = if (motionMode == MotionMode.FULL_SCREEN) {
+                    (y + dy * escapeDist).coerceIn(minY, maxY)
+                } else {
+                    (min(y, catY) - (95f + rng.nextFloat() * 110f) * density).coerceIn(minY, maxY)
+                }
+                vx = dx * 220f * density
+                vy = (if (motionMode == MotionMode.FULL_SCREEN) dy else -0.9f) * 220f * density
+                butterflyFacingRight = vx >= 0f
                 lastFrameTime = now
                 scheduleFrame()
             }
@@ -468,19 +528,18 @@ class ToyManager(
     }
 
     private fun pickNextLaserTarget() {
-        val marginX = 28f * density
+        val marginX = 36f * density
         val minX = bounds.left + marginX
         val maxX = (bounds.right - marginX).coerceAtLeast(minX)
-        val floorBandY = bounds.bottom - (26f + rng.nextFloat() * 78f) * density
 
-        // Si explorar toda la pantalla está activo, a veces sube el punto por una pared.
-        if (exploreFullScreen && rng.nextFloat() < 0.32f) {
-            val leftWall = rng.nextBoolean()
-            laserTargetX = if (leftWall) bounds.left + 26f * density else bounds.right - 26f * density
-            val minY = bounds.top + bounds.height() * 0.25f
-            val maxY = (bounds.bottom - 55f * density).coerceAtLeast(minY)
+        if (motionMode == MotionMode.FULL_SCREEN) {
+            val marginY = 44f * density
+            val minY = bounds.top + marginY
+            val maxY = (bounds.bottom - marginY).coerceAtLeast(minY)
+            laserTargetX = minX + rng.nextFloat() * (maxX - minX)
             laserTargetY = minY + rng.nextFloat() * (maxY - minY)
         } else {
+            val floorBandY = bounds.bottom - (26f + rng.nextFloat() * 78f) * density
             laserTargetX = minX + rng.nextFloat() * (maxX - minX)
             laserTargetY = floorBandY.coerceIn(bounds.top + 36f * density, bounds.bottom - 20f * density)
         }
@@ -488,15 +547,53 @@ class ToyManager(
 
     private fun stepYarn(dt: Float) {
         if (dragging) return
-        vy += YARN_GRAVITY_DP * density * dt
-        vx *= (1f - 0.25f * dt).coerceAtLeast(0f)
-        x += vx * dt
-        y += vy * dt
-
         val minX = bounds.left + yarnRadiusPx
         val maxX = (bounds.right - yarnRadiusPx).coerceAtLeast(minX)
         val minY = bounds.top + yarnRadiusPx
         val maxY = (bounds.bottom - yarnRadiusPx).coerceAtLeast(minY)
+
+        if (motionMode == MotionMode.FULL_SCREEN) {
+            // Rodadura libre en 2D con rozamiento, sin gravedad hacia abajo.
+            x += vx * dt
+            y += vy * dt
+
+            if (x < minX) {
+                x = minX
+                vx = abs(vx) * 0.72f
+            } else if (x > maxX) {
+                x = maxX
+                vx = -abs(vx) * 0.72f
+            }
+            if (y < minY) {
+                y = minY
+                vy = abs(vy) * 0.72f
+            } else if (y > maxY) {
+                y = maxY
+                vy = -abs(vy) * 0.72f
+            }
+
+            val speed = hypot(vx, vy)
+            val decel = YARN_2D_FRICTION_DP * density * dt
+            if (speed <= decel || speed < 8f * density) {
+                vx = 0f
+                vy = 0f
+            } else {
+                val factor = (speed - decel) / speed
+                vx *= factor
+                vy *= factor
+                if (yarnRadiusPx > 1f) {
+                    val sign = if (abs(vx) >= abs(vy)) (if (vx >= 0f) 1f else -1f) else (if (vy >= 0f) 1f else -1f)
+                    yarnAngleDeg = (yarnAngleDeg + sign * (speed * dt / yarnRadiusPx) * (180f / PI.toFloat())) % 360f
+                }
+            }
+            return
+        }
+
+        // Modo solo parte inferior: gravedad + rebotes + rodadura.
+        vy += YARN_GRAVITY_DP * density * dt
+        vx *= (1f - 0.25f * dt).coerceAtLeast(0f)
+        x += vx * dt
+        y += vy * dt
 
         if (x < minX) {
             x = minX
@@ -516,7 +613,6 @@ class ToyManager(
                 vx *= 0.90f
             } else {
                 vy = 0f
-                // Rozamiento al rodar sobre el suelo.
                 val decel = YARN_FRICTION_DP * density * dt
                 vx = when {
                     abs(vx) <= decel -> 0f
@@ -526,7 +622,6 @@ class ToyManager(
             }
         }
 
-        // Giro proporcional a la velocidad horizontal (rodadura).
         if (yarnRadiusPx > 1f) {
             yarnAngleDeg = (yarnAngleDeg + (vx * dt / yarnRadiusPx) * (180f / PI.toFloat())) % 360f
         }
@@ -543,7 +638,7 @@ class ToyManager(
             2.4f * pendulumOmega -
             (handAccX / cordLengthPx.coerceAtLeast(24f)) * cos(pendulumAngle.toDouble()).toFloat() * 0.45f
         pendulumOmega = (pendulumOmega + angularAcc * dt).coerceIn(-12f, 12f)
-        pendulumAngle = (pendulumAngle + pendulumOmega * dt).coerceIn(-0.95f, 0.95f)
+        pendulumAngle = (pendulumAngle + pendulumOmega * dt).coerceIn(-0.92f, 0.92f)
 
         if (!dragging && abs(pendulumAngle) < 0.012f && abs(pendulumOmega) < 0.035f) {
             pendulumAngle = 0f
@@ -602,7 +697,8 @@ class ToyManager(
         val minX = bounds.left + padX
         val maxX = (bounds.right - padX).coerceAtLeast(minX)
         val minY = bounds.top + winH * 0.9f
-        val maxY = (bounds.bottom - 95f * density * toyScale).coerceAtLeast(minY)
+        val bottomMargin = if (motionMode == MotionMode.FULL_SCREEN) 56f else 95f
+        val maxY = (bounds.bottom - bottomMargin * density * toyScale).coerceAtLeast(minY)
         butterflyTargetX = minX + rng.nextFloat() * (maxX - minX)
         butterflyTargetY = minY + rng.nextFloat() * (maxY - minY)
     }
@@ -610,9 +706,8 @@ class ToyManager(
     private fun needsContinuousLoop(): Boolean = when (activeType) {
         ToyType.LASER -> laserAutoMove || dragging
         ToyType.YARN -> !dragging && (
-            abs(vx) > 4f * density ||
-                abs(vy) > 4f * density ||
-                y < bounds.bottom - yarnRadiusPx - 1f
+            hypot(vx, vy) > 6f * density ||
+                (motionMode == MotionMode.BOTTOM_ONLY && y < bounds.bottom - yarnRadiusPx - 1f)
             )
         ToyType.FEATHER -> dragging || abs(pendulumAngle) >= 0.012f || abs(pendulumOmega) >= 0.035f
         ToyType.BUTTERFLY -> !dragging
@@ -632,7 +727,6 @@ class ToyManager(
                 lastUserTouchTime = now
                 scheduleInactivityCheck()
 
-                // Si la X de cerrar está visible y se pulsa en su esquina, retiramos el juguete.
                 if (showClose && isInsideCloseBadge(event.x, event.y)) {
                     dismissToy()
                     return true
@@ -695,7 +789,6 @@ class ToyManager(
                             vy = tvy
                         }
                         ToyType.LASER -> {
-                            // Al soltar el puntero láser, se mueve solo un rato y luego se apaga.
                             laserAutoMove = true
                             laserAutoStart = now
                             laserPauseUntil = now + 220L
@@ -711,7 +804,6 @@ class ToyManager(
                     lastFrameTime = now
                     if (needsContinuousLoop()) scheduleFrame()
                 } else if (!showClose && type == ToyType.BUTTERFLY) {
-                    // Un toque rápido espanta suavemente a la mariposa.
                     pickNextButterflyTarget()
                 }
                 velocityTracker?.recycle()
@@ -766,7 +858,7 @@ class ToyManager(
                 y = y.coerceIn(minY, maxY)
             }
             ToyType.LASER -> {
-                val pad = 14f * density
+                val pad = 16f * density
                 val minX = bounds.left + pad
                 val maxX = (bounds.right - pad).coerceAtLeast(minX)
                 val minY = bounds.top + pad
@@ -813,7 +905,8 @@ class ToyManager(
         if (lp.x != prevX || lp.y != prevY) {
             try {
                 windowManager.updateViewLayout(v, lp)
-            } catch (_: RuntimeException) {
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "No se pudo mover la ventana del juguete $activeType; se retira", e)
                 dismissToy()
             }
         }
@@ -836,7 +929,7 @@ class ToyManager(
     private fun scheduleInactivityCheck() {
         handler.removeCallbacks(inactivityRunnable)
         val type = activeType ?: return
-        if (type == ToyType.BUTTERFLY) return // la mariposa se marcha sola al acabar su vuelo
+        if (type == ToyType.BUTTERFLY) return
         val remaining = (lastUserTouchTime + INACTIVITY_TIMEOUT_MS - SystemClock.uptimeMillis())
             .coerceAtLeast(1_000L)
         handler.postDelayed(inactivityRunnable, remaining)
@@ -845,7 +938,7 @@ class ToyManager(
     private fun scheduleAutoButterfly() {
         handler.removeCallbacks(autoButterflyRunnable)
         if (!autoButterflyEnabled || paused || activeType != null) return
-        val delay = (AUTO_BUTTERFLY_MIN_MS + rng.nextLong(AUTO_BUTTERFLY_MAX_MS - AUTO_BUTTERFLY_MIN_MS))
+        val delay = AUTO_BUTTERFLY_MIN_MS + rng.nextLong(AUTO_BUTTERFLY_MAX_MS - AUTO_BUTTERFLY_MIN_MS)
         handler.postDelayed(autoButterflyRunnable, delay)
     }
 
@@ -937,7 +1030,6 @@ class ToyManager(
             val tipX = anchorX + sin(pendulumAngle.toDouble()).toFloat() * cordLengthPx
             val tipY = anchorY + cos(pendulumAngle.toDouble()).toFloat() * cordLengthPx
 
-            // Hilo flexible con ligera curva según la oscilación.
             val midX = (anchorX + tipX) / 2f - pendulumOmega * 1.6f * density
             val midY = (anchorY + tipY) / 2f + 4f * density
             cordPath.reset()
@@ -948,15 +1040,13 @@ class ToyManager(
             canvas.drawPath(cordPath, cordShadowPaint)
             canvas.drawPath(cordPath, cordPaint)
 
-            // Punta de madera de la caña.
             val wandW = 24f * density * toyScale
             val wandH = wandW * (ToySprites.wandTip.height.toFloat() / ToySprites.wandTip.width.toFloat())
             dst.set(anchorX - wandW / 2f, anchorY - wandH * 0.78f, anchorX + wandW / 2f, anchorY + wandH * 0.22f)
             canvas.drawBitmap(ToySprites.wandTip, null, dst, pixelPaint)
 
-            // Pluma en pixel art colgando y girando con el péndulo.
             val fBmp = ToySprites.feather
-            val fw = 30f * density * toyScale
+            val fw = 28f * density * toyScale
             val fh = fw * (fBmp.height.toFloat() / fBmp.width.toFloat())
             val save = canvas.save()
             canvas.translate(tipX, tipY)
@@ -971,7 +1061,7 @@ class ToyManager(
             val cycle = intArrayOf(0, 1, 2, 1)
             val idx = cycle[((SystemClock.uptimeMillis() / 95L) % cycle.size).toInt()]
             val bmp = frames[idx]
-            val bw = 42f * density * toyScale
+            val bw = 40f * density * toyScale
             val bh = bw * (bmp.height.toFloat() / bmp.width.toFloat())
             val save = canvas.save()
             canvas.translate(w / 2f, h / 2f)
@@ -988,6 +1078,7 @@ class ToyManager(
     }
 
     private companion object {
+        const val TAG = "ToyManager"
         const val INACTIVITY_TIMEOUT_MS = 30_000L
         const val LASER_AUTO_DURATION_MS = 12_000L
         const val LONG_PRESS_CLOSE_MS = 450L
@@ -996,5 +1087,6 @@ class ToyManager(
         const val AUTO_BUTTERFLY_MAX_MS = 330_000L // 5,5 min
         const val YARN_GRAVITY_DP = 1800f
         const val YARN_FRICTION_DP = 240f
+        const val YARN_2D_FRICTION_DP = 480f
     }
 }

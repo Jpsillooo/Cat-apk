@@ -28,14 +28,17 @@
     <string name="auto_butterfly_desc">Aparece sola de vez en cuando por la pantalla</string>
 
     <string name="prefs_title">Preferencias</string>
+    <string name="motion_mode_label">Zona de paseo</string>
+    <string name="mode_full_screen">Toda la pantalla</string>
+    <string name="mode_bottom_only">Solo la parte de abajo</string>
+    <string name="mode_full_screen_desc">Recorre libremente toda la pantalla en 2D, con vista cenital al subir o bajar.</string>
+    <string name="mode_bottom_only_desc">Modo clásico: camina por el borde inferior con gravedad hacia abajo.</string>
     <string name="size_label">Tamaño</string>
     <string name="speed_label">Velocidad</string>
     <string name="percent_value">%1$d %%</string>
-    <string name="explore_full_screen_label">Explorar toda la pantalla</string>
-    <string name="explore_full_screen_desc">Trepa por las paredes y pasea por el techo</string>
 
     <string name="tips_title">Cómo jugar con Michi</string>
-    <string name="tips_body">• Desliza el dedo despacio sobre el gato: lo acaricias y salen corazones; en la cabeza levanta la mirada, y si sigues unos segundos se duerme.\n• Mantén pulsado (0,4 s) o desliza rápido: lo coges en brazos y puedes lanzarlo. Si lo sueltas pegado a una pared o al techo, se agarra.\n• Toque: juega con sus patitas o se estira (varios toques seguidos le hacen maullar).\n• Doble toque: salta; sentado se acurruca a dormir y dormido se despierta.\n• Juguetes: sácalos desde aquí, desde la notificación o desde el acceso rápido de Ajustes rápidos. Mantén pulsado un juguete para ver la X de cerrar.</string>
+    <string name="tips_body">• Desliza el dedo despacio sobre el gato: lo acaricias y salen corazones; en la cabeza levanta la mirada, y si sigues unos segundos se duerme.\n• Mantén pulsado (0,4 s) o desliza rápido: lo coges en brazos y puedes lanzarlo. En «Toda la pantalla» se desliza con rozamiento y rebota en los bordes.\n• Toque: juega con sus patitas o se estira (varios toques seguidos le hacen maullar).\n• Doble toque: salta; sentado se acurruca a dormir y dormido se despierta.\n• Juguetes: sácalos desde aquí, desde la notificación o desde el acceso rápido de Ajustes rápidos. Mantén pulsado un juguete para ver la X de cerrar.</string>
 
     <string name="notification_channel">Michi en pantalla</string>
     <string name="notification_channel_desc">Mantiene a Michi vivo sobre otras aplicaciones.</string>

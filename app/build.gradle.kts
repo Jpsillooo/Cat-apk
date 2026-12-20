@@ -3,6 +3,19 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Firma fija de release mediante variables de entorno (en local o sin secretos usa debug).
+val releaseKeystorePath = System.getenv("MICHI_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+val releaseKeystoreFile = releaseKeystorePath?.let { file(it) }?.takeIf { it.isFile }
+val releaseStorePassword = System.getenv("MICHI_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+val releaseKeyAlias = System.getenv("MICHI_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val releaseKeyPassword = System.getenv("MICHI_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val hasReleaseSigning = releaseKeystoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+
+val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.coerceAtLeast(1)
+
 android {
     namespace = "com.catapk.michi"
     compileSdk = 35
@@ -12,8 +25,20 @@ android {
         // TYPE_APPLICATION_OVERLAY existe desde Android 8.0 (API 26).
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // En GitHub Actions sube automáticamente en cada ejecución; en local vale 1.
+        versionCode = ciRunNumber ?: 1
+        versionName = if (ciRunNumber != null) "1.2.$ciRunNumber" else "1.2.0"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -24,9 +49,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Firmado con la clave de depuración para que el APK de release se pueda
-            // instalar directamente. Cambia esto por tu propia clave si lo publicas.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -42,4 +69,8 @@ android {
 
 kotlin {
     jvmToolchain(17)
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }

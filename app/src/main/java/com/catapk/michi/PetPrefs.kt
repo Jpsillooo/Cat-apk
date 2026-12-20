@@ -8,7 +8,8 @@ object PetPrefs {
     private const val FILE = "michi_prefs"
     const val KEY_SIZE = "size_percent"
     const val KEY_SPEED = "speed_percent"
-    const val KEY_EXPLORE_FULL_SCREEN = "explore_full_screen"
+    const val KEY_MOTION_MODE = "motion_mode"
+    private const val LEGACY_KEY_EXPLORE = "explore_full_screen"
     const val KEY_AUTO_BUTTERFLY = "auto_butterfly"
 
     /** Altura base en dp del gato de pie en tabletas con tamaño 100 %. */
@@ -39,8 +40,19 @@ object PetPrefs {
     fun speedPercent(context: Context): Int =
         prefs(context).getInt(KEY_SPEED, 100).coerceIn(SPEED_MIN, SPEED_MAX)
 
-    fun exploreFullScreen(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_EXPLORE_FULL_SCREEN, true)
+    fun motionMode(context: Context): MotionMode {
+        val p = prefs(context)
+        val raw = p.getString(KEY_MOTION_MODE, null)
+        if (raw != null) {
+            return runCatching { MotionMode.valueOf(raw) }.getOrDefault(MotionMode.FULL_SCREEN)
+        }
+        // Compatibilidad con instalaciones anteriores que guardaban el booleano antiguo.
+        return if (p.getBoolean(LEGACY_KEY_EXPLORE, true)) {
+            MotionMode.FULL_SCREEN
+        } else {
+            MotionMode.BOTTOM_ONLY
+        }
+    }
 
     fun autoButterfly(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_BUTTERFLY, true)
@@ -51,8 +63,8 @@ object PetPrefs {
     fun setSpeedPercent(context: Context, value: Int) =
         prefs(context).edit().putInt(KEY_SPEED, value.coerceIn(SPEED_MIN, SPEED_MAX)).apply()
 
-    fun setExploreFullScreen(context: Context, enabled: Boolean) =
-        prefs(context).edit().putBoolean(KEY_EXPLORE_FULL_SCREEN, enabled).apply()
+    fun setMotionMode(context: Context, mode: MotionMode) =
+        prefs(context).edit().putString(KEY_MOTION_MODE, mode.name).apply()
 
     fun setAutoButterfly(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_AUTO_BUTTERFLY, enabled).apply()

@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
@@ -97,7 +98,10 @@ class HeartsOverlay(
             try {
                 windowManager.addView(view, params)
                 attached = true
-            } catch (_: RuntimeException) {
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "No se pudo añadir la ventana de corazones", e)
+                attached = false
+                hearts.clear()
                 return
             }
         } else if (params.x != targetLeft || params.y != targetTop) {
@@ -111,8 +115,9 @@ class HeartsOverlay(
             params.y = targetTop
             try {
                 windowManager.updateViewLayout(view, params)
-            } catch (_: RuntimeException) {
-                detach()
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Error moviendo la ventana de corazones; se retira", e)
+                clear()
                 return
             }
         }
@@ -162,7 +167,8 @@ class HeartsOverlay(
             attached = false
             try {
                 windowManager.removeViewImmediate(view)
-            } catch (_: RuntimeException) {
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Error retirando la ventana de corazones", e)
             }
         }
     }
@@ -223,7 +229,6 @@ class HeartsOverlay(
             val now = SystemClock.uptimeMillis()
             for (h in hearts) {
                 val t = ((now - h.birthTime).toFloat() / h.durationMs).coerceIn(0f, 1f)
-                // Aparece con un pequeño rebote y se desvanece suavemente al final.
                 val pop = if (t < 0.18f) 0.55f + (t / 0.18f) * 0.55f else 1.1f - (t - 0.18f) * 0.2f
                 val alpha = when {
                     t < 0.15f -> (t / 0.15f * 255f)
@@ -239,5 +244,9 @@ class HeartsOverlay(
                 canvas.drawBitmap(bmp, null, dst, paint)
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "HeartsOverlay"
     }
 }

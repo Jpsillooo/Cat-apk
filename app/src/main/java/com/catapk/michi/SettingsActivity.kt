@@ -18,7 +18,7 @@ import android.widget.Toast
 
 /**
  * Pantalla de ajustes de Michi: permiso de superposición, soltar/guardar al gato,
- * juguetes, exploración de toda la pantalla y ajustes de tamaño y velocidad.
+ * juguetes, modo de movimiento (toda la pantalla o solo abajo), tamaño y velocidad.
  */
 class SettingsActivity : Activity() {
 
@@ -29,9 +29,11 @@ class SettingsActivity : Activity() {
     private lateinit var toysStatus: TextView
     private lateinit var toyClearBtn: Button
     private lateinit var toyButtons: Map<ToyType, Button>
+    private lateinit var modeFullScreenBtn: Button
+    private lateinit var modeBottomOnlyBtn: Button
+    private lateinit var motionModeDesc: TextView
     private lateinit var sizeValue: TextView
     private lateinit var speedValue: TextView
-    private lateinit var exploreSwitch: Switch
     private lateinit var autoButterflySwitch: Switch
     private lateinit var preview: CatPreviewView
 
@@ -66,9 +68,11 @@ class SettingsActivity : Activity() {
         permissionButton = findViewById(R.id.permission_button)
         toysStatus = findViewById(R.id.toys_status)
         toyClearBtn = findViewById(R.id.toy_clear_btn)
+        modeFullScreenBtn = findViewById(R.id.mode_full_screen_btn)
+        modeBottomOnlyBtn = findViewById(R.id.mode_bottom_only_btn)
+        motionModeDesc = findViewById(R.id.motion_mode_desc)
         sizeValue = findViewById(R.id.size_value)
         speedValue = findViewById(R.id.speed_value)
-        exploreSwitch = findViewById(R.id.explore_switch)
         autoButterflySwitch = findViewById(R.id.auto_butterfly_switch)
         preview = findViewById(R.id.preview)
 
@@ -94,6 +98,10 @@ class SettingsActivity : Activity() {
             updateUi()
         }
 
+        modeFullScreenBtn.setOnClickListener { selectMotionMode(MotionMode.FULL_SCREEN) }
+        modeBottomOnlyBtn.setOnClickListener { selectMotionMode(MotionMode.BOTTOM_ONLY) }
+        updateMotionModeUi(PetPrefs.motionMode(this))
+
         setupSeekBar(
             findViewById(R.id.size_seek), sizeValue,
             PetPrefs.SIZE_MIN, PetPrefs.SIZE_MAX, PetPrefs.sizePercent(this),
@@ -106,11 +114,6 @@ class SettingsActivity : Activity() {
             PetPrefs.SPEED_MIN, PetPrefs.SPEED_MAX, PetPrefs.speedPercent(this),
         ) { value -> PetPrefs.setSpeedPercent(this, value) }
         preview.sizePercent = PetPrefs.sizePercent(this)
-
-        exploreSwitch.isChecked = PetPrefs.exploreFullScreen(this)
-        exploreSwitch.setOnCheckedChangeListener { _, checked ->
-            PetPrefs.setExploreFullScreen(this, checked)
-        }
 
         autoButterflySwitch.isChecked = PetPrefs.autoButterfly(this)
         autoButterflySwitch.setOnCheckedChangeListener { _, checked ->
@@ -149,6 +152,20 @@ class SettingsActivity : Activity() {
             }
         }
         updateUi()
+    }
+
+    private fun selectMotionMode(mode: MotionMode) {
+        PetPrefs.setMotionMode(this, mode)
+        updateMotionModeUi(mode)
+    }
+
+    private fun updateMotionModeUi(mode: MotionMode) {
+        modeFullScreenBtn.isSelected = (mode == MotionMode.FULL_SCREEN)
+        modeBottomOnlyBtn.isSelected = (mode == MotionMode.BOTTOM_ONLY)
+        motionModeDesc.setText(
+            if (mode == MotionMode.FULL_SCREEN) R.string.mode_full_screen_desc
+            else R.string.mode_bottom_only_desc
+        )
     }
 
     private fun onToggle() {
@@ -209,6 +226,7 @@ class SettingsActivity : Activity() {
             button.isSelected = (type == activeToy)
         }
         toyClearBtn.visibility = if (activeToy != null) View.VISIBLE else View.GONE
+        updateMotionModeUi(PetPrefs.motionMode(this))
     }
 
     private fun openOverlaySettings() {
